@@ -66,22 +66,31 @@ export default function AuthPage({ onLogin }) {
     }
     onLogin(data.user);
   };
+  
 
   const handleRegister = async () => {
-    if (!username || !email || !password || !confirmPassword) return showMsg('Semua field wajib diisi.');
-    if (password.length < 6) return showMsg('Password minimal 6 karakter.');
-    if (password !== confirmPassword) return showMsg('Konfirmasi password tidak cocok.');
-    setLoading(true);
-    const { error } = await supabase.auth.signUp({ email, password, options: { data: { username } } });
-    setLoading(false);
-    if (error) {
-      if (error.message.includes('already registered') || error.message.includes('already been registered'))
-        return showMsg('Email ini sudah terdaftar. Silakan login.');
-      return showMsg(error.message);
-    }
-    showMsg('Cek email kamu untuk verifikasi akun!', 'success');
-    setMode('verify');
-  };
+  if (!username || !email || !password || !confirmPassword) return showMsg('Semua field wajib diisi.');
+  if (password.length < 6) return showMsg('Password minimal 6 karakter.');
+  if (password !== confirmPassword) return showMsg('Konfirmasi password tidak cocok.');
+  setLoading(true);
+  const { data, error } = await supabase.auth.signUp({ email, password, options: { data: { username } } });
+  setLoading(false);
+  if (error) {
+    if (
+      error.message.includes('already registered') ||
+      error.message.includes('already been registered') ||
+      error.message.includes('User already registered') ||
+      error.status === 422
+    ) return showMsg('Email ini sudah terdaftar. Silakan login.');
+    return showMsg(error.message);
+  }
+  // Supabase return success tapi identitiesnya kosong = email sudah terdaftar
+  if (data?.user?.identities?.length === 0) {
+    return showMsg('Email ini sudah terdaftar. Silakan login.');
+  }
+  showMsg('Cek email kamu untuk verifikasi akun!', 'success');
+  setMode('verify');
+};
 
   const handleForgot = async () => {
     if (!email) return showMsg('Masukkan email kamu.');
