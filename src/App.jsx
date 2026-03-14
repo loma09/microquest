@@ -7,23 +7,31 @@ import ChallengeEditor from './components/ChallengeEditor';
 import BadgesPage from './components/BadgesPage';
 import { XPPopup, BadgeNotification } from './components/Notifications';
 import AuthPage from './components/AuthPage';
+import VerifySuccess from './components/VerifySuccess';
 
 export default function App() {
   const [activeTab, setActiveTab] = useState('quests');
   const [activeChallenge, setActiveChallenge] = useState(null);
   const [user, setUser] = useState(null);
   const [authLoading, setAuthLoading] = useState(true);
+  const [showVerifySuccess, setShowVerifySuccess] = useState(false);
   const { state, level, complete, newBadges, xpPopup } = useGameState();
 
   useEffect(() => {
-    // Cek session yang sudah ada
     supabase.auth.getSession().then(({ data: { session } }) => {
       setUser(session?.user ?? null);
       setAuthLoading(false);
     });
 
-    // Listen perubahan auth state
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      // Kalau event SIGNED_IN dari email confirmation → tampilkan halaman sukses
+      if (event === 'SIGNED_IN' && session?.user?.email_confirmed_at) {
+        const isNewConfirm = new Date(session.user.email_confirmed_at) > new Date(Date.now() - 10000);
+        if (isNewConfirm) {
+          setShowVerifySuccess(true);
+          return;
+        }
+      }
       setUser(session?.user ?? null);
     });
 
@@ -43,6 +51,11 @@ export default function App() {
     );
   }
 
+  // Halaman sukses verifikasi
+  if (showVerifySuccess) {
+    return <VerifySuccess onGoLogin={() => setShowVerifySuccess(false)} />;
+  }
+
   if (!user) {
     return <AuthPage onLogin={setUser} />;
   }
@@ -55,13 +68,8 @@ export default function App() {
 
       <div style={{ position: 'relative', zIndex: 1 }}>
         <Header state={state} level={level} activeTab={activeTab} onTabChange={setActiveTab} user={user} onLogout={handleLogout} />
-
-        {activeTab === 'quests' && (
-          <QuestList completed={state.completed} onSelect={setActiveChallenge} />
-        )}
-        {activeTab === 'badges' && (
-          <BadgesPage unlockedBadges={state.badges} />
-        )}
+        {activeTab === 'quests' && <QuestList completed={state.completed} onSelect={setActiveChallenge} />}
+        {activeTab === 'badges' && <BadgesPage unlockedBadges={state.badges} />}
       </div>
 
       {activeChallenge && (
